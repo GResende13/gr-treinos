@@ -60,10 +60,12 @@ const hd=t=>`<div class="top"><img src="${L.mark}" alt="GR"><h2 style="margin:0"
 async function go(v){S.view=v;if(S.me){if(S.me.role==='gestor'&&v.startsWith('g_'))await loadG();else if(v==='home')await loadA()}render();scrollTo(0,0)}
 async function loadA(){const r=await SB.from('treinos').select('*').order('created_at',{ascending:false});S.tr=r.data||[]}
 async function loadG(){const a=await SB.from('profiles').select('*').order('created_at',{ascending:false}),t=await SB.from('treinos').select('*').order('created_at',{ascending:false});S.al=a.data||[];S.tr=t.data||[]}
-async function boot(){const r=await SB.auth.getSession(),u=r.data&&r.data.session&&r.data.session.user;if(!u){S.me=null;return go('login')}
- const p=(await SB.from('profiles').select('*').eq('id',u.id).maybeSingle()).data;if(!p){S.me=null;return go('login')}
- S.me=p;if(p.status==='bloqueado')return go('blocked');if(p.status!=='ativo')return go('hold');go(p.role==='gestor'?'g_treinos':'home')}
-async function login(){const r=await SB.auth.signInWithPassword({email:val('em').trim(),password:val('pw')});if(r.error)return fail('E-mail ou senha incorretos.');await boot()}
+async function boot(){try{const r=await SB.auth.getSession(),u=r.data&&r.data.session&&r.data.session.user;if(!u){S.me=null;return go('login')}
+ const q=await SB.from('profiles').select('*').eq('id',u.id).maybeSingle();
+ if(q.error||!q.data){S.me=null;await go('login');return fail(q.error?'Erro ao ler o perfil: '+q.error.message:'Perfil não encontrado para este usuário.')}
+ const p=q.data;S.me=p;if(p.status==='bloqueado')return go('blocked');if(p.status!=='ativo')return go('hold');go(p.role==='gestor'?'g_treinos':'home')}
+ catch(e){S.me=null;await go('login');fail('Erro: '+(e&&e.message||e))}}
+async function login(){fail('Entrando…');try{const r=await SB.auth.signInWithPassword({email:val('em').trim(),password:val('pw')});if(r.error)return fail('Não entrou: '+r.error.message);await boot()}catch(e){fail('Erro: '+(e&&e.message||e))}}
 async function signup(){const nome=val('nm').trim(),em=val('em').trim(),pw=val('pw');if(!nome||!em)return fail('Preencha nome e e-mail.');if(pw.length<6)return fail('A senha precisa ter pelo menos 6 caracteres.');
  const r=await SB.auth.signUp({email:em,password:pw,options:{data:{nome}}});if(r.error)return fail('Não foi possível criar a conta. Confira o e-mail ou tente entrar.');
  if(r.data&&r.data.session)await boot();else go('login')}
